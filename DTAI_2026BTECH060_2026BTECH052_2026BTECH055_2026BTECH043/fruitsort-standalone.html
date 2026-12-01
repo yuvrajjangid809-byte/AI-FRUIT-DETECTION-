@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FruitSort AI — Complete Single-File Edition (ChatGPT + Classic Studio)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+      margin: 0;
+    }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .animate-spin-custom { animation: spin 0.9s linear infinite; }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+    .animate-pulse-dot { animation: pulseDot 1.6s ease-in-out infinite; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased selection:bg-emerald-500 selection:text-white">
+
+  <!-- ======================================================================= -->
+  <!-- TOP MODE SWITCHER BAR                                                   -->
+  <!-- ======================================================================= -->
+  <header class="sticky top-0 z-40 h-14 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between shadow-sm">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+        FS
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-sm sm:text-base text-slate-900">FruitSort AI</span>
+          <span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+            Single-File Edition
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3">
+      <!-- Engine Status Pill -->
+      <div id="engine-status-pill" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[11px] font-medium text-slate-600">
+        <span id="engine-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse-dot"></span>
+        <span id="engine-text">Checking AI Backend...</span>
+      </div>
+
+      <!-- View Switcher Buttons -->
+      <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+        <button id="btn-mode-chat" onclick="switchMode('chat')" class="px-3 py-1 rounded-lg text-xs font-semibold transition bg-white text-emerald-700 shadow-sm">
+          🤖 ChatGPT Mode
+        </button>
+        <button id="btn-mode-classic" onclick="switchMode('classic')" class="px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+          📊 Classic Studio
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================================================================= -->
+  <!-- MODE 1: CHATGPT CONVERSATIONAL INSPECTOR                                -->
+  <!-- ======================================================================= -->
+  <div id="view-chat" class="flex h-[calc(100vh-3.5rem)] w-full overflow-hidden bg-slate-50 relative">
+    <!-- Drag overlay -->
+    <div id="chat-drop-overlay" class="hidden absolute inset-0 bg-emerald-600/20 backdrop-blur-sm border-4 border-dashed border-emerald-500 z-50 flex items-center justify-center pointer-events-none">
+      <div class="p-6 rounded-2xl bg-white shadow-2xl text-center">
+        <div class="text-3xl mb-2">📤</div>
+        <div class="text-sm font-bold text-emerald-800">Drop your produce photo here to scan!</div>
+      </div>
+    </div>
+
+    <!-- Left Sidebar -->
+    <aside class="hidden md:flex w-64 bg-white border-r border-slate-200 flex-col justify-between p-4 shrink-0">
+      <div class="flex flex-col gap-3">
+        <button onclick="resetChat()" class="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl border border-slate-200 transition">
+          <span>＋ New Produce Scan</span>
+        </button>
+
+        <div class="mt-2">
+          <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-2 mb-1.5">Active Workflow</div>
+          <div class="space-y-1 text-xs text-slate-600 px-2">
+            <div class="py-1 flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-[10px]">1</span> Enter fruit name</div>
+            <div class="py-1 flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-[10px]">2</span> Upload / drop photo</div>
+            <div class="py-1 flex items-center gap-2"><span class="w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 font-bold flex items-center justify-center text-[10px]">3</span> Scan fresh vs rotten</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-500 space-y-1.5">
+        <div class="font-semibold text-slate-700">Hybrid Vision Engine</div>
+        <div>Uses FastAPI YOLOv8 (`localhost:8000`) when active, with built-in Browser HSV Analyzer fallback for 100% offline use.</div>
+      </div>
+    </aside>
+
+    <!-- Main Chat Stream -->
+    <main class="flex-1 flex flex-col bg-white overflow-hidden">
+      <div id="chat-messages" class="flex-1 overflow-y-auto scrollbar-thin px-4 sm:px-6 py-6 space-y-6 max-w-4xl w-full mx-auto">
+        <!-- Messages rendered by JS -->
+      </div>
+
+      <!-- Bottom Input Bar -->
+      <div class="p-4 border-t border-slate-200 bg-white shrink-0">
+        <div class="max-w-4xl mx-auto flex flex-col gap-2">
+          <!-- Staged Attachment Pill -->
+          <div id="staged-pill" class="hidden items-center gap-2.5 p-2 bg-emerald-50 border border-emerald-200 rounded-xl w-fit">
+            <img id="staged-thumb" src="" alt="Staged" class="w-10 h-10 rounded-lg object-cover border border-emerald-300" />
+            <div class="text-xs pr-2">
+              <div id="staged-name" class="font-semibold text-emerald-950 truncate max-w-[180px]"></div>
+              <div class="text-[10px] text-emerald-700">Ready to scan</div>
+            </div>
+            <button type="button" onclick="clearStagedFile()" class="px-2 py-1 text-xs text-rose-600 hover:bg-rose-50 rounded font-bold">✕</button>
+            <button type="button" onclick="scanStagedFile()" class="px-3 py-1 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg">Scan Now</button>
+          </div>
+
+          <form onsubmit="handleChatSubmit(event)" class="flex items-center rounded-2xl border border-slate-300 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 bg-white px-3 py-2 shadow-sm">
+            <input type="file" id="chat-file-input" accept="image/*" class="hidden" onchange="handleFileInput(event, 'chat')" />
+            <button type="button" onclick="document.getElementById('chat-file-input').click()" class="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-slate-100 rounded-lg transition" title="Attach produce photo">
+              📎
+            </button>
+            <input id="chat-text-input" type="text" placeholder="Enter fruit name (e.g., Apple, Banana, Orange, Tomato)..." class="flex-1 px-3 text-sm text-slate-800 placeholder-slate-400 bg-transparent outline-none" />
+            <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+              Send ➤
+            </button>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODE 2: CLASSIC STUDIO (Empathy Map + 3-Col Optical Inspector)          -->
+  <!-- ======================================================================= -->
+  <div id="view-classic" class="hidden min-h-[calc(100vh-3.5rem)] bg-slate-50">
+    <!-- Hero -->
+    <section class="bg-white border-b border-slate-200 py-12 px-4 sm:px-6">
+      <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div class="lg:col-span-7 space-y-4">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
+            <span>🍏 Computer Vision Produce Quality Studio</span>
+          </div>
+          <h1 class="text-3xl sm:text-5xl font-bold text-slate-900 tracking-tight leading-tight">
+            Fresh Produce. Less Waste. <span class="text-emerald-600">Smarter Sorting.</span>
+          </h1>
+          <p class="text-slate-600 text-sm sm:text-base max-w-2xl leading-relaxed">
+            Upload a fruit photo or mixed market crate to detect individual produce items, separate fresh from rotten fruit, uncover probable spoilage causes, and export actionable reports.
+          </p>
+          <div class="flex flex-wrap gap-3 pt-2">
+            <a href="#classic-workspace" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+              Open Inspection Studio ↓
+            </a>
+            <button onclick="switchMode('chat')" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold border border-slate-200 transition">
+              Try ChatGPT Mode 🤖
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5">
+          <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+            <div class="text-xs font-bold text-slate-800 uppercase tracking-wider">Classification Legend</div>
+            <div class="p-3 rounded-xl bg-white border border-emerald-200 flex items-center justify-between text-xs">
+              <span class="font-semibold text-emerald-800">🟢 Fresh / Sound</span>
+              <span class="text-slate-500">Uniform pigment, firm peel</span>
+            </div>
+            <div class="p-3 rounded-xl bg-white border border-rose-200 flex items-center justify-between text-xs">
+              <span class="font-semibold text-rose-800">🔴 Rotten / Spoiled</span>
+              <span class="text-slate-500">Necrotic browning / mold lesions</span>
+            </div>
+            <div class="p-3 rounded-xl bg-white border border-amber-200 flex items-center justify-between text-xs">
+              <span class="font-semibold text-amber-800">🟡 Damaged / Bruised</span>
+              <span class="text-slate-500">Surface compression or blemish</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Empathy Map Section -->
+    <section class="py-12 px-4 sm:px-6 max-w-6xl mx-auto">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Design Thinking Foundation</span>
+          <h2 class="text-2xl font-bold text-slate-900 mt-1">Human-Centered Empathy Map</h2>
+        </div>
+        <div class="flex flex-wrap gap-2" id="persona-tabs">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+
+      <div id="empathy-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- Classic 3-Column Inspection Studio -->
+    <section id="classic-workspace" class="py-10 px-4 sm:px-6 max-w-7xl mx-auto">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-200">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900">Live Optical Inspection Workspace</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Upload your own photo or generate an instant sample cart below.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="runClassicSample('mixed')" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition">
+              🧺 Mixed Cart Sample
+            </button>
+            <button onclick="runClassicSample('fresh_apple')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold transition">
+              🍎 Fresh Apple Sample
+            </button>
+            <button onclick="runClassicSample('rotten_apple')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold transition">
+              🍏 Rotten Apple Sample
+            </button>
+          </div>
+        </div>
+
+        <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Col 1: Uploader -->
+          <div class="lg:col-span-3 flex flex-col gap-3">
+            <input type="file" id="classic-file-input" accept="image/*" class="hidden" onchange="handleFileInput(event, 'classic')" />
+            <div onclick="document.getElementById('classic-file-input').click()" class="p-6 rounded-xl border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 hover:bg-emerald-50/40 cursor-pointer text-center transition">
+              <div class="text-3xl mb-2">📸</div>
+              <div class="text-xs font-bold text-slate-700">Click to Upload Photo</div>
+              <div class="text-[11px] text-slate-400 mt-1">JPG, PNG, WEBP</div>
+            </div>
+
+            <div>
+              <label class="text-[11px] font-semibold text-slate-600 block mb-1">Optional Fruit Hint</label>
+              <input id="classic-fruit-hint" type="text" placeholder="e.g., apple, banana, orange..." class="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs outline-none focus:border-emerald-500" />
+            </div>
+
+            <button id="classic-analyze-btn" onclick="runClassicAnalysis()" disabled class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold transition">
+              🔍 Run AI Inspection
+            </button>
+          </div>
+
+          <!-- Col 2: Optical Canvas -->
+          <div class="lg:col-span-5 bg-slate-900 rounded-xl border border-slate-200 overflow-hidden flex flex-col min-h-[320px]">
+            <div class="flex-1 relative flex items-center justify-center p-2">
+              <div id="classic-empty-canvas" class="text-slate-400 text-xs text-center p-6">
+                No image loaded yet. Upload a fruit photo or click a sample button above.
+              </div>
+              <div id="classic-image-wrapper" class="hidden relative inline-block max-w-full">
+                <img id="classic-preview-img" src="" alt="Preview" class="max-h-[380px] w-auto object-contain block mx-auto" />
+                <svg id="classic-bbox-svg" class="absolute inset-0 w-full h-full pointer-events-auto"></svg>
+              </div>
+            </div>
+            <div class="bg-slate-950 text-[11px] text-slate-300 px-3 py-1.5 flex justify-between">
+              <span id="classic-canvas-status">Waiting for input...</span>
+              <span id="classic-canvas-dims" class="font-mono text-emerald-400"></span>
+            </div>
+          </div>
+
+          <!-- Col 3: Results Dashboard -->
+          <div class="lg:col-span-4 flex flex-col gap-3" id="classic-results-panel">
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
+              Scan results, fresh vs. rotten counts, pathology remedies, and CSV exports will appear here.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="py-8 text-center text-xs text-slate-400 border-t border-slate-200 bg-white mt-10">
+      FruitSort AI — Single-File Portable Edition • Built for Rapid Produce Quality Inspection
+    </footer>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- JAVASCRIPT APPLICATION & HYBRID VISION ENGINE                           -->
+  <!-- ======================================================================= -->
+  <script>
+    // -----------------------------------------------------------------------
+    // 1. STATE & CONSTANTS
+    // -----------------------------------------------------------------------
+    const API_BASE = "http://127.0.0.1:8000";
+    let backendOnline = false;
+    let currentMode = "chat";
+
+    // Chat state
+    let chatMessages = [];
+    let chatFruitHint = "";
+    let chatStagedFile = null;
+    let chatStagedUrl = null;
+    let isScanning = false;
+
+    // Classic state
+    let classicFile = null;
+    let classicUrl = null;
+    let classicResult = null;
+    let selectedPersonaIdx = 0;
+
+    const FRUITS = [
+      { name: "Apple", icon: "🍎", hasSamples: true },
+      { name: "Banana", icon: "🍌", hasSamples: true },
+      { name: "Orange", icon: "🍊", hasSamples: true },
+      { name: "Tomato", icon: "🍅", hasSamples: true },
+      { name: "Strawberry", icon: "🍓", hasSamples: false },
+      { name: "Mango", icon: "🥭", hasSamples: false },
+      { name: "Mixed Cart", icon: "🧺", hasSamples: true }
+    ];
+
+    const ADVISORY_DB = {
+      fresh: {
+        probable_cause: "Intact cuticular wax barrier, firm cellular turgidity, zero pathogen entry points.",
+        cure_remedy: "Produce is in optimal commercial condition. Maintain current cold chain protocol.",
+        precautions: "Handle gently during sorting. Keep separated from high ethylene emitters.",
+        storage_temp: "1°C – 4°C (90–95% RH)"
+      },
+      potentially_rotten: {
+        probable_cause: "Fungal/bacterial soft rot (Penicillium / Botrytis) entering via peel micro-punctures, accelerated by >20°C heat and trapped moisture.",
+        cure_remedy: "Isolate spoiled items immediately in a sealed bin to halt airborne spore migration to sound stock.",
+        precautions: "Pre-cool crates rapidly, line rigid wooden boxes with foam mesh, and sanitize sorting tables.",
+        storage_temp: "1°C – 4°C (90% RH)"
+      },
+      damaged: {
+        probable_cause: "Mechanical compression bruising & vibration shock from rough transit or overfilled rigid crates.",
+        cure_remedy: "Fast-track for discounted clearance or immediate processing before pathogens colonize the bruise.",
+        precautions: "Limit crate stacking depth to 2 layers and use molded tray liners.",
+        storage_temp: "2°C – 5°C"
+      }
+    };
+
+    const EMPATHY_PERSONAS = [
+      {
+        name: "Ramesh Kumar",
+        role: "Roadside Fruit Cart Vendor",
+        says: ["\"By 2 PM, 3-4 apples at the bottom start rotting and ruin the whole crate.\"", "\"Customers squeeze fruit to check firmness, leaving bruises.\""],
+        thinks: ["Worries if daily spoilage will wipe out thin profit margins.", "Wishes for a 5-second phone check before unloading."],
+        does: ["Wakes up at 4:30 AM for mandi auctions.", "Manually inspects and flips every fruit in crates."],
+        feels: ["Fatigued from repetitive sorting.", "Stressed over silent spoilage spread."]
+      },
+      {
+        name: "Priya Sharma",
+        role: "Wholesale Mandi Inspector",
+        says: ["\"Inspecting 200+ crates manually causes severe eye fatigue.\"", "\"Farmers dispute our grading cuts without visual proof.\""],
+        thinks: ["Needs objective percentages and annotated photos to settle disputes.", "Needs fast batch triage for incoming trucks."],
+        does: ["Logs defect estimates manually on paper sheets.", "Opens random crate layers for spot checks."],
+        feels: ["Overwhelmed during peak harvest mornings.", "Responsible for fair transparent grading."]
+      },
+      {
+        name: "Vikram Patel",
+        role: "Supermarket Produce Lead",
+        says: ["\"One moldy berry on display hurts the store's fresh reputation.\"", "\"Night and morning staff grade ripeness differently.\""],
+        thinks: ["Wants standardized quality criteria across shifts.", "Needs storage temperature reminders per produce item."],
+        does: ["Audits display racks twice daily.", "Diverts bruised produce to juice/bakery clearance."],
+        feels: ["Pressured to cut retail shrink.", "Motivated by consistent digital inspection."]
+      }
+    ];
+
+    // -----------------------------------------------------------------------
+    // 2. INITIALIZATION & HEALTH CHECK
+    // -----------------------------------------------------------------------
+    window.addEventListener("DOMContentLoaded", () => {
+      checkBackend();
+      initChat();
+      renderPersonas();
+      setupGlobalDragAndPaste();
+    });
+
+    async function checkBackend() {
+      const dot = document.getElementById("engine-dot");
+      const txt = document.getElementById("engine-text");
+      try {
+        const controller = new AbortController();
+        setTimeout(() => controller.abort(), 1800);
+        const res = await fetch(`${API_BASE}/api/health`, { signal: controller.signal });
+        if (res.ok) {
+          backendOnline = true;
+          dot.className = "w-2 h-2 rounded-full bg-emerald-500";
+          txt.textContent = "YOLOv8 Backend Active";
+          return;
+        }
+      } catch (_) {}
+      backendOnline = false;
+      dot.className = "w-2 h-2 rounded-full bg-sky-500";
+      txt.textContent = "Offline Browser AI Ready";
+    }
+
+    function switchMode(mode) {
+      currentMode = mode;
+      const chatEl = document.getElementById("view-chat");
+      const classicEl = document.getElementById("view-classic");
+      const btnChat = document.getElementById("btn-mode-chat");
+      const btnClassic = document.getElementById("btn-mode-classic");
+
+      if (mode === "chat") {
+        chatEl.classList.remove("hidden");
+        classicEl.classList.add("hidden");
+        btnChat.className = "px-3 py-1 rounded-lg text-xs font-semibold transition bg-white text-emerald-700 shadow-sm";
+        btnClassic.className = "px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900";
+      } else {
+        chatEl.classList.add("hidden");
+        classicEl.classList.remove("hidden");
+        btnClassic.className = "px-3 py-1 rounded-lg text-xs font-semibold transition bg-white text-emerald-700 shadow-sm";
+        btnChat.className = "px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900";
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. PROCEDURAL SAMPLE IMAGE GENERATOR (100% SELF-CONTAINED OFFLINE)
+    // -----------------------------------------------------------------------
+    function generateSampleFile(sampleType) {
+      return new Promise((resolve) => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 640;
+        canvas.height = 420;
+        const ctx = canvas.getContext("2d");
+
+        // Clean background
+        ctx.fillStyle = "#f1f5f9";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const drawFruitItem = (cx, cy, r, kind, condition) => {
+          ctx.save();
+          if (kind === "banana") {
+            ctx.translate(cx, cy);
+            ctx.rotate(-0.3);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, r * 1.35, r * 0.48, 0, 0, Math.PI * 2);
+            ctx.fillStyle = condition === "rotten" ? "#5c4028" : "#facc15";
+            ctx.fill();
+            if (condition === "rotten") {
+              ctx.fillStyle = "#291a0e";
+              ctx.beginPath(); ctx.ellipse(-18, -4, 22, 10, 0.2, 0, Math.PI * 2); ctx.fill();
+              ctx.beginPath(); ctx.ellipse(20, 6, 18, 9, -0.2, 0, Math.PI * 2); ctx.fill();
+            }
+          } else {
+            ctx.beginPath();
+            ctx.arc(cx, cy, r, 0, Math.PI * 2);
+            const grad = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.1, cx, cy, r);
+            if (kind === "orange") {
+              grad.addColorStop(0, condition === "rotten" ? "#92400e" : "#fb923c");
+              grad.addColorStop(1, condition === "rotten" ? "#451a03" : "#ea580c");
+            } else if (kind === "tomato") {
+              grad.addColorStop(0, condition === "rotten" ? "#7f1d1d" : "#f87171");
+              grad.addColorStop(1, condition === "rotten" ? "#3f120b" : "#dc2626");
+            } else {
+              grad.addColorStop(0, condition === "rotten" ? "#78350f" : "#ef4444");
+              grad.addColorStop(1, condition === "rotten" ? "#2e1605" : "#b91c1c");
+            }
+            ctx.fillStyle = grad;
+            ctx.fill();
+
+            // Stem
+            ctx.fillStyle = "#3f6212";
+            ctx.fillRect(cx - 3, cy - r - 6, 6, 12);
+
+            // Rotten necrotic patches & mold spots
+            if (condition === "rotten") {
+              ctx.fillStyle = "rgba(42, 24, 12, 0.85)";
+              ctx.beginPath(); ctx.arc(cx + 12, cy + 8, r * 0.38, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = "rgba(214, 211, 209, 0.65)";
+              ctx.beginPath(); ctx.arc(cx - 10, cy + 16, r * 0.22, 0, Math.PI * 2); ctx.fill();
+            } else if (condition === "damaged") {
+              ctx.fillStyle = "rgba(120, 53, 15, 0.55)";
+              ctx.beginPath(); ctx.arc(cx + 16, cy + 10, r * 0.24, 0, Math.PI * 2); ctx.fill();
+            } else {
+              // Glossy highlight
+              ctx.fillStyle = "rgba(255,255,255,0.35)";
+              ctx.beginPath(); ctx.ellipse(cx - r * 0.35, cy - r * 0.35, r * 0.22, r * 0.12, -0.6, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+          ctx.restore();
+        };
+
+        if (sampleType === "mixed") {
+          drawFruitItem(140, 140, 62, "apple", "fresh");
+          drawFruitItem(320, 130, 65, "orange", "fresh");
+          drawFruitItem(500, 145, 62, "apple", "rotten");
+          drawFruitItem(180, 300, 58, "banana", "fresh");
+          drawFruitItem(390, 300, 62, "tomato", "damaged");
+          drawFruitItem(530, 310, 55, "orange", "rotten");
+        } else if (sampleType.startsWith("rotten_")) {
+          const k = sampleType.replace("rotten_", "");
+          drawFruitItem(210, 210, 88, k, "rotten");
+          drawFruitItem(440, 220, 82, k, "rotten");
+        } else {
+          const k = sampleType.replace("fresh_", "");
+          drawFruitItem(210, 210, 88, k, "fresh");
+          drawFruitItem(440, 220, 82, k, "fresh");
+        }
+
+        canvas.toBlob((blob) => {
+          resolve(new File([blob], `${sampleType}_sample.jpg`, { type: "image/jpeg" }));
+        }, "image/jpeg", 0.92);
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. HYBRID VISION ANALYZER (FASTAPI + CLIENT-SIDE HSV FALLBACK)
+    // -----------------------------------------------------------------------
+    async function analyzeImageHybrid(file, fruitHint) {
+      // 1) Try FastAPI backend first if reachable
+      try {
+        const form = new FormData();
+        form.append("file", file);
+        if (fruitHint) form.append("fruit_hint", fruitHint);
+        const controller = new AbortController();
+        setTimeout(() => controller.abort(), 5000);
+        const res = await fetch(`${API_BASE}/api/analyze`, { method: "POST", body: form, signal: controller.signal });
+        if (res.ok) {
+          backendOnline = true;
+          return await res.json();
+        }
+      } catch (_) {}
+
+      // 2) Client-side Canvas Pixel/Color HSV Produce & Spoilage Analyzer
+      return await analyzeInBrowserCanvas(file, fruitHint);
+    }
+
+    function analyzeInBrowserCanvas(file, fruitHint) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const w = img.naturalWidth;
+          const h = img.naturalHeight;
+          const scale = Math.min(1, 320 / Math.max(w, h));
+          const sw = Math.max(40, Math.round(w * scale));
+          const sh = Math.max(40, Math.round(h * scale));
+
+          const canvas = document.createElement("canvas");
+          canvas.width = sw;
+          canvas.height = sh;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, sw, sh);
+          const pixels = ctx.getImageData(0, 0, sw, sh).data;
+
+          // Simple foreground grid clustering (6x4 grid cells)
+          const cols = 6, rows = 4;
+          const cw = sw / cols, ch = sh / rows;
+          const regions = [];
+
+          for (let gy = 0; gy < rows; gy++) {
+            for (let gx = 0; gx < cols; gx++) {
+              let fgCount = 0, darkRot = 0, bruise = 0, total = 0;
+              let rSum = 0, gSum = 0, bSum = 0;
+
+              const x0 = Math.floor(gx * cw), x1 = Math.floor((gx + 1) * cw);
+              const y0 = Math.floor(gy * ch), y1 = Math.floor((gy + 1) * ch);
+
+              for (let y = y0; y < y1; y++) {
+                for (let x = x0; x < x1; x++) {
+                  const idx = (y * sw + x) * 4;
+                  const r = pixels[idx], g = pixels[idx + 1], b = pixels[idx + 2];
+                  total++;
+
+                  // Exclude near-white / near-slate studio background
+                  const maxC = Math.max(r, g, b), minC = Math.min(r, g, b);
+                  const sat = maxC === 0 ? 0 : (maxC - minC) / maxC;
+                  const isBg = (r > 225 && g > 225 && b > 225) || (sat < 0.14 && maxC > 195);
+                  if (!isBg) {
+                    fgCount++;
+                    rSum += r; gSum += g; bSum += b;
+                    // Brown/black rot/mold heuristics
+                    if (maxC < 95 || (r > g && g > b && maxC < 135 && sat > 0.25)) darkRot++;
+                    else if (sat < 0.22 && maxC > 160 && maxC < 215) bruise++;
+                  }
+                }
+              }
+
+              if (fgCount > total * 0.22) {
+                const rotRatio = darkRot / Math.max(1, fgCount);
+                const bruiseRatio = bruise / Math.max(1, fgCount);
+                const avgR = rSum / fgCount, avgG = gSum / fgCount, avgB = bSum / fgCount;
+
+                let guessedType = (fruitHint && fruitHint.toLowerCase() !== "mixed cart" && fruitHint.toLowerCase() !== "produce")
+                  ? fruitHint.toLowerCase()
+                  : (avgR > 160 && avgG > 130 && avgB < 95 ? "banana" : (avgR > 175 && avgG > 90 && avgB < 75 ? "orange" : "apple"));
+
+                let condition = "fresh";
+                let conf = 0.91;
+                let note = "Healthy surface pigmentation and uniform peel reflectance.";
+                if (rotRatio > 0.18) {
+                  condition = "potentially_rotten";
+                  conf = Math.min(0.96, 0.78 + rotRatio * 0.4);
+                  note = `Dark necrotic tissue & potential mold decay detected (~${Math.round(rotRatio * 100)}% lesion area).`;
+                } else if (rotRatio > 0.08 || bruiseRatio > 0.14) {
+                  condition = "damaged";
+                  conf = 0.82;
+                  note = "Minor peel bruising or superficial compression discoloration detected.";
+                }
+
+                regions.push({
+                  gx, gy, condition, conf, note, guessedType,
+                  x1: Math.round((x0 / sw) * w),
+                  y1: Math.round((y0 / sh) * h),
+                  x2: Math.round((x1 / sw) * w),
+                  y2: Math.round((y1 / sh) * h)
+                });
+              }
+            }
+          }
+
+          // Merge neighboring foreground cells of same general condition or fallback to whole foreground
+          const detections = [];
+          const visited = new Set();
+          regions.forEach((reg, idx) => {
+            if (visited.has(idx)) return;
+            visited.add(idx);
+            let minX = reg.x1, minY = reg.y1, maxX = reg.x2, maxY = reg.y2;
+            // Merge adjacent horizontal neighbor if same condition
+            regions.forEach((other, j) => {
+              if (!visited.has(j) && Math.abs(other.gx - reg.gx) <= 1 && Math.abs(other.gy - reg.gy) <= 1 && other.condition === reg.condition) {
+                visited.add(j);
+                minX = Math.min(minX, other.x1);
+                minY = Math.min(minY, other.y1);
+                maxX = Math.max(maxX, other.x2);
+                maxY = Math.max(maxY, other.y2);
+              }
+            });
+            const adv = ADVISORY_DB[reg.condition] || ADVISORY_DB.fresh;
+            detections.push({
+              id: detections.length + 1,
+              fruit_type: reg.guessedType,
+              condition: reg.condition,
+              bbox: { x1: minX, y1: minY, x2: maxX, y2: maxY },
+              detection_confidence: 0.88,
+              condition_confidence: Number(reg.conf.toFixed(2)),
+              condition_note: reg.note,
+              ...adv
+            });
+          });
+
+          if (detections.length === 0) {
+            const adv = ADVISORY_DB.fresh;
+            detections.push({
+              id: 1,
+              fruit_type: (fruitHint || "produce").toLowerCase(),
+              condition: "fresh",
+              bbox: { x1: Math.round(w * 0.12), y1: Math.round(h * 0.12), x2: Math.round(w * 0.88), y2: Math.round(h * 0.88) },
+              detection_confidence: 0.80,
+              condition_confidence: 0.84,
+              condition_note: "Primary produce region scanned in browser fallback mode.",
+              ...adv
+            });
+          }
+
+          URL.revokeObjectURL(url);
+          resolve({
+            status: "success",
+            filename: file.name,
+            image_width: w,
+            image_height: h,
+            analysis_mode: "browser_hsv_ai",
+            detections,
+            summary: {
+              total_detected: detections.length,
+              fresh: detections.filter(d => d.condition === "fresh").length,
+              potentially_rotten: detections.filter(d => d.condition === "potentially_rotten").length,
+              damaged: detections.filter(d => d.condition === "damaged").length
+            }
+          });
+        };
+        img.src = url;
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. CHATGPT MODE LOGIC
+    // -----------------------------------------------------------------------
+    function initChat() {
+      chatFruitHint = "";
+      clearStagedFile();
+      chatMessages = [{
+        id: "init",
+        sender: "ai",
+        type: "greeting",
+        time: nowTime(),
+        text: "Hello! I am your FruitSort AI Inspector.\n\nTo begin inspecting, tell me: which fruit or vegetable are we checking today?"
+      }];
+      renderChat();
+    }
+
+    function resetChat() {
+      initChat();
+    }
+
+    function nowTime() {
+      return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function selectFruit(name) {
+      chatFruitHint = name;
+      chatMessages.push(
+        { id: "u-" + Date.now(), sender: "user", type: "text", time: nowTime(), text: name },
+        { id: "a-" + Date.now(), sender: "ai", type: "ask_photo", fruitName: name, time: nowTime(), text: `Great! We will inspect ${name}. Please upload a photo below, drop an image anywhere, or test an instant sample:` }
+      );
+      renderChat();
+    }
+
+    function handleChatSubmit(e) {
+      e.preventDefault();
+      if (isScanning) return;
+      const input = document.getElementById("chat-text-input");
+      const val = input.value.trim();
+
+      if (chatStagedFile) {
+        const hint = val || chatFruitHint || null;
+        input.value = "";
+        processChatImage(chatStagedFile, hint);
+        return;
+      }
+
+      if (!val) return;
+      input.value = "";
+
+      if (!chatFruitHint) {
+        selectFruit(val);
+        return;
+      }
+
+      chatMessages.push({ id: "u-" + Date.now(), sender: "user", type: "text", time: nowTime(), text: val });
+      let reply = `Got it (${chatFruitHint}). Upload or paste a photo anytime so I can inspect fresh vs. rotten produce for you!`;
+      const low = val.toLowerCase();
+      if (low.includes("rot") || low.includes("why") || low.includes("cause")) {
+        reply = `Spoilage in ${chatFruitHint} usually starts from fungal spores (Penicillium/Botrytis) entering tiny peel bruises under warm (>20°C) humid storage. Upload a photo to inspect exact areas.`;
+      }
+      chatMessages.push({ id: "a-" + Date.now(), sender: "ai", type: "text", time: nowTime(), text: reply });
+      renderChat();
+    }
+
+    async function runChatSample(kind, fruitName) {
+      const file = await generateSampleFile(kind);
+      processChatImage(file, fruitName);
+    }
+
+    async function processChatImage(file, customHint) {
+      if (!file) return;
+      const hint = customHint || chatFruitHint || "Produce";
+      const previewUrl = URL.createObjectURL(file);
+      clearStagedFile();
+
+      const scanId = "scan-" + Date.now();
+      chatMessages.push(
+        { id: "uimg-" + Date.now(), sender: "user", type: "image", time: nowTime(), previewUrl, fileName: file.name },
+        { id: scanId, sender: "ai", type: "scanning", time: nowTime(), fruitName: hint }
+      );
+      isScanning = true;
+      renderChat();
+
+      const result = await analyzeImageHybrid(file, hint);
+      isScanning = false;
+
+      const idx = chatMessages.findIndex(m => m.id === scanId);
+      if (idx !== -1) {
+        chatMessages[idx] = {
+          id: "res-" + Date.now(),
+          sender: "ai",
+          type: "result",
+          time: nowTime(),
+          fruitName: result.detections?.[0]?.fruit_type || hint,
+          previewUrl,
+          file,
+          result
+        };
+      }
+      renderChat();
+    }
+
+    function renderChat() {
+      const container = document.getElementById("chat-messages");
+      container.innerHTML = chatMessages.map(msg => {
+        const isAi = msg.sender === "ai";
+        const avatar = isAi
+          ? `<div class="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold shrink-0">AI</div>`
+          : `<div class="w-8 h-8 rounded-full bg-slate-700 text-white flex items-center justify-center text-xs font-bold shrink-0">You</div>`;
+
+        let body = "";
+        if (msg.type === "greeting") {
+          const pills = FRUITS.map(f =>
+            `<button onclick="selectFruit('${f.name}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 border border-slate-200 hover:border-emerald-300 text-xs font-medium transition">${f.icon} ${f.name}</button>`
+          ).join("");
+          body = `<div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-sm text-sm text-slate-700 space-y-4">
+            <p class="whitespace-pre-line">${escapeHtml(msg.text)}</p>
+            <div class="pt-3 border-t border-slate-100">
+              <div class="text-xs font-semibold text-slate-500 mb-2">Tap a fruit to start:</div>
+              <div class="flex flex-wrap gap-2">${pills}</div>
+            </div>
+          </div>`;
+        } else if (msg.type === "ask_photo") {
+          const fLower = msg.fruitName.toLowerCase();
+          const baseFruit = ["apple", "banana", "orange", "tomato"].includes(fLower) ? fLower : "apple";
+          const sampleBtns = fLower === "mixed cart"
+            ? `<button onclick="runChatSample('mixed', 'Mixed Cart')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-medium">🧺 Test Mixed Cart</button>`
+            : `<button onclick="runChatSample('fresh_${baseFruit}', '${msg.fruitName}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-medium">✅ Test Fresh ${escapeHtml(msg.fruitName)}</button>
+               <button onclick="runChatSample('rotten_${baseFruit}', '${msg.fruitName}')" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-medium">❌ Test Rotten ${escapeHtml(msg.fruitName)}</button>`;
+
+          body = `<div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 shadow-sm text-sm text-slate-700 space-y-3">
+            <p>${escapeHtml(msg.text)}</p>
+            <div onclick="document.getElementById('chat-file-input').click()" class="p-5 rounded-xl border-2 border-dashed border-slate-300 hover:border-emerald-500 bg-slate-50 hover:bg-emerald-50/30 cursor-pointer text-center transition">
+              <div class="text-2xl mb-1">📤</div>
+              <div class="text-xs font-semibold text-slate-700">Click to upload photo of ${escapeHtml(msg.fruitName)}</div>
+              <div class="text-[11px] text-slate-400">Or drag & drop / paste (Ctrl+V) anywhere</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <span class="text-[11px] text-slate-400">Instant Samples:</span>
+              ${sampleBtns}
+            </div>
+          </div>`;
+        } else if (msg.type === "text") {
+          body = isAi
+            ? `<div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm text-sm text-slate-700">${escapeHtml(msg.text)}</div>`
+            : `<div class="p-3 px-4 rounded-2xl bg-slate-800 text-white text-sm font-medium">${escapeHtml(msg.text)}</div>`;
+        } else if (msg.type === "image") {
+          body = `<div class="p-2 rounded-2xl bg-white border border-slate-200 shadow-sm">
+            <img src="${msg.previewUrl}" class="max-w-xs max-h-60 rounded-xl object-contain" />
+            <div class="text-[11px] text-slate-500 px-1 pt-1">${escapeHtml(msg.fileName)}</div>
+          </div>`;
+        } else if (msg.type === "scanning") {
+          body = `<div class="p-4 rounded-2xl bg-white border border-emerald-200 shadow-sm flex items-center gap-3 text-xs">
+            <div class="w-5 h-5 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin-custom"></div>
+            <div><span class="font-semibold text-slate-900">Scanning ${escapeHtml(msg.fruitName)}...</span> <span class="text-slate-500">Evaluating fresh vs. rotten count</span></div>
+          </div>`;
+        } else if (msg.type === "result") {
+          const r = msg.result;
+          const s = r.summary || {};
+          const bad = (r.detections || []).find(d => d.condition !== "fresh") || (r.detections || [])[0];
+          const boxesSvg = buildSvgBoxes(r);
+          window.__lastResults = window.__lastResults || {};
+          window.__lastResults[msg.id] = msg;
+
+          body = `<div class="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4 w-full">
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-base text-slate-900">Inspection Report <span class="text-xs font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full capitalize ml-1">${escapeHtml(msg.fruitName)}</span></div>
+              <span class="text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">Scan Complete</span>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[11px] text-slate-500">Total</div><div class="text-xl font-bold text-slate-800">${s.total_detected || 0}</div></div>
+              <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-[11px] text-emerald-700">Fresh / Sound</div><div class="text-xl font-bold text-emerald-700">${s.fresh || 0}</div></div>
+              <div class="p-3 rounded-xl bg-rose-50 border border-rose-200"><div class="text-[11px] text-rose-700">Rotten / Spoiled</div><div class="text-xl font-bold text-rose-700">${s.potentially_rotten || 0}</div></div>
+              <div class="p-3 rounded-xl bg-amber-50 border border-amber-200"><div class="text-[11px] text-amber-700">Damaged</div><div class="text-xl font-bold text-amber-700">${s.damaged || 0}</div></div>
+            </div>
+
+            <div class="relative rounded-xl overflow-hidden bg-slate-900 border border-slate-200">
+              <img src="${msg.previewUrl}" class="w-full max-h-[360px] object-contain block mx-auto" />
+              ${boxesSvg}
+            </div>
+
+            ${bad ? `<div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div><strong class="text-slate-800">Probable Cause:</strong> <span class="text-slate-600">${escapeHtml(bad.probable_cause)}</span></div>
+              <div><strong class="text-slate-800">Cure / Remedy:</strong> <span class="text-slate-600">${escapeHtml(bad.cure_remedy)}</span></div>
+              <div><strong class="text-slate-800">Precautions:</strong> <span class="text-slate-600">${escapeHtml(bad.precautions)}</span></div>
+              <div><strong class="text-slate-800">Storage Temp:</strong> <span class="text-slate-600">${escapeHtml(bad.storage_temp)}</span></div>
+            </div>` : ""}
+
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button onclick="downloadAnnotatedCanvas('${msg.id}')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium">⬇ Download Annotated Image</button>
+              <button onclick="downloadReportCSV('${msg.id}')" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium">📊 Export CSV</button>
+              <button onclick="resetChat()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-medium ml-auto">↻ Inspect Another</button>
+            </div>
+          </div>`;
+        }
+
+        return `<div class="flex gap-3 ${isAi ? "items-start" : "items-start flex-row-reverse"}">
+          ${avatar}
+          <div class="flex flex-col gap-1 max-w-[85%] sm:max-w-[78%] ${isAi ? "" : "items-end"}">
+            <div class="text-[11px] text-slate-400 px-1">${isAi ? "FruitSort AI" : "You"} • ${msg.time}</div>
+            ${body}
+          </div>
+        </div>`;
+      }).join("");
+
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function buildSvgBoxes(result) {
+      if (!result?.image_width || !result?.image_height) return "";
+      const rects = (result.detections || []).map(d => {
+        const color = d.condition === "fresh" ? "#10B981" : (d.condition === "potentially_rotten" ? "#EF4444" : "#F59E0B");
+        const fill = d.condition === "fresh" ? "rgba(16,185,129,0.15)" : (d.condition === "potentially_rotten" ? "rgba(239,68,68,0.2)" : "rgba(245,158,11,0.2)");
+        const x = d.bbox.x1, y = d.bbox.y1, w = d.bbox.x2 - d.bbox.x1, h = d.bbox.y2 - d.bbox.y1;
+        return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${color}" stroke-width="3" rx="4" />
+                <rect x="${x}" y="${Math.max(0, y - 20)}" width="${Math.max(85, (d.fruit_type?.length || 5) * 8 + 40)}" height="18" fill="${color}" rx="3" />
+                <text x="${x + 5}" y="${Math.max(13, y - 7)}" fill="#fff" font-size="11" font-weight="bold">#${d.id} ${escapeHtml(d.fruit_type)} (${Math.round(d.condition_confidence * 100)}%)</text>`;
+      }).join("");
+      return `<svg viewBox="0 0 ${result.image_width} ${result.image_height}" class="absolute inset-0 w-full h-full pointer-events-none">${rects}</svg>`;
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. CLASSIC STUDIO MODE LOGIC
+    // -----------------------------------------------------------------------
+    function renderPersonas() {
+      const tabs = document.getElementById("persona-tabs");
+      tabs.innerHTML = EMPATHY_PERSONAS.map((p, idx) =>
+        `<button onclick="selectPersona(${idx})" class="px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+          idx === selectedPersonaIdx ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100"
+        }">${p.name}</button>`
+      ).join("");
+
+      const p = EMPATHY_PERSONAS[selectedPersonaIdx];
+      const quads = [
+        { title: "💬 SAYS", items: p.says, cls: "border-emerald-200 bg-emerald-50/40" },
+        { title: "💭 THINKS", items: p.thinks, cls: "border-sky-200 bg-sky-50/40" },
+        { title: "👁️ DOES", items: p.does, cls: "border-amber-200 bg-amber-50/40" },
+        { title: "❤️ FEELS", items: p.feels, cls: "border-rose-200 bg-rose-50/40" }
+      ];
+      document.getElementById("empathy-grid").innerHTML = quads.map(q =>
+        `<div class="p-4 rounded-xl border ${q.cls} space-y-2">
+          <div class="text-xs font-bold text-slate-800">${q.title} <span class="text-slate-400 font-normal">(${p.role})</span></div>
+          <ul class="text-xs text-slate-600 space-y-1 list-disc pl-4">${q.items.map(i => `<li>${escapeHtml(i)}</li>`).join("")}</ul>
+        </div>`
+      ).join("");
+    }
+
+    function selectPersona(idx) {
+      selectedPersonaIdx = idx;
+      renderPersonas();
+    }
+
+    async function runClassicSample(kind) {
+      const file = await generateSampleFile(kind);
+      loadClassicFile(file);
+      await runClassicAnalysis();
+    }
+
+    function loadClassicFile(file) {
+      if (classicUrl) URL.revokeObjectURL(classicUrl);
+      classicFile = file;
+      classicUrl = URL.createObjectURL(file);
+      document.getElementById("classic-empty-canvas").classList.add("hidden");
+      document.getElementById("classic-image-wrapper").classList.remove("hidden");
+      document.getElementById("classic-preview-img").src = classicUrl;
+      document.getElementById("classic-bbox-svg").innerHTML = "";
+      document.getElementById("classic-analyze-btn").disabled = false;
+      document.getElementById("classic-canvas-status").textContent = `Loaded: ${file.name}`;
+    }
+
+    async function runClassicAnalysis() {
+      if (!classicFile) return;
+      const hint = document.getElementById("classic-fruit-hint").value.trim() || null;
+      document.getElementById("classic-canvas-status").textContent = "Analyzing produce...";
+      const res = await analyzeImageHybrid(classicFile, hint);
+      classicResult = res;
+
+      // Render SVG boxes
+      const svg = document.getElementById("classic-bbox-svg");
+      svg.setAttribute("viewBox", `0 0 ${res.image_width} ${res.image_height}`);
+      svg.innerHTML = (res.detections || []).map(d => {
+        const color = d.condition === "fresh" ? "#10B981" : (d.condition === "potentially_rotten" ? "#EF4444" : "#F59E0B");
+        const x = d.bbox.x1, y = d.bbox.y1, w = d.bbox.x2 - d.bbox.x1, h = d.bbox.y2 - d.bbox.y1;
+        return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="transparent" stroke="${color}" stroke-width="3" rx="4" />
+                <rect x="${x}" y="${Math.max(0, y - 20)}" width="95" height="18" fill="${color}" rx="3" />
+                <text x="${x + 5}" y="${Math.max(13, y - 7)}" fill="#fff" font-size="11" font-weight="bold">#${d.id} ${escapeHtml(d.fruit_type)}</text>`;
+      }).join("");
+
+      document.getElementById("classic-canvas-status").textContent = `Localized ${res.detections.length} items (${res.analysis_mode})`;
+      document.getElementById("classic-canvas-dims").textContent = `${res.image_width}×${res.image_height}`;
+
+      const s = res.summary;
+      const bad = (res.detections || []).find(d => d.condition !== "fresh") || (res.detections || [])[0];
+      window.__lastResults = window.__lastResults || {};
+      window.__lastResults["classic"] = { previewUrl: classicUrl, result: res, fruitName: hint || "produce" };
+
+      document.getElementById("classic-results-panel").innerHTML = `
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><div class="text-slate-500">Total</div><div class="text-lg font-bold">${s.total_detected}</div></div>
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-emerald-700">Fresh</div><div class="text-lg font-bold text-emerald-700">${s.fresh}</div></div>
+          <div class="p-3 rounded-xl bg-rose-50 border border-rose-200"><div class="text-rose-700">Rotten</div><div class="text-lg font-bold text-rose-700">${s.potentially_rotten}</div></div>
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200"><div class="text-amber-700">Damaged</div><div class="text-lg font-bold text-amber-700">${s.damaged}</div></div>
+        </div>
+        ${bad ? `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1.5">
+          <div><strong>Cause:</strong> ${escapeHtml(bad.probable_cause)}</div>
+          <div><strong>Remedy:</strong> ${escapeHtml(bad.cure_remedy)}</div>
+          <div><strong>Storage:</strong> ${escapeHtml(bad.storage_temp)}</div>
+        </div>` : ""}
+        <div class="flex flex-col gap-2">
+          <button onclick="downloadAnnotatedCanvas('classic')" class="w-full py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">⬇ Download Annotated PNG</button>
+          <button onclick="downloadReportCSV('classic')" class="w-full py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold">📊 Export CSV Report</button>
+        </div>
+      `;
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. FILE HANDLING, DRAG/DROP, PASTE, AND EXPORTS
+    // -----------------------------------------------------------------------
+    function handleFileInput(e, target) {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file) return;
+      if (target === "chat") processChatImage(file, chatFruitHint || null);
+      else loadClassicFile(file);
+    }
+
+    function clearStagedFile() {
+      if (chatStagedUrl) URL.revokeObjectURL(chatStagedUrl);
+      chatStagedFile = null;
+      chatStagedUrl = null;
+      document.getElementById("staged-pill").classList.add("hidden");
+      document.getElementById("staged-pill").classList.remove("flex");
+    }
+
+    function scanStagedFile() {
+      if (chatStagedFile) processChatImage(chatStagedFile, chatFruitHint || null);
+    }
+
+    function setupGlobalDragAndPaste() {
+      const chatView = document.getElementById("view-chat");
+      const overlay = document.getElementById("chat-drop-overlay");
+
+      chatView.addEventListener("dragover", (e) => { e.preventDefault(); overlay.classList.remove("hidden"); });
+      chatView.addEventListener("dragleave", (e) => { e.preventDefault(); overlay.classList.add("hidden"); });
+      chatView.addEventListener("drop", (e) => {
+        e.preventDefault();
+        overlay.classList.add("hidden");
+        const f = e.dataTransfer.files?.[0];
+        if (f) processChatImage(f, chatFruitHint || null);
+      });
+
+      window.addEventListener("paste", (e) => {
+        const items = e.clipboardData?.items || [];
+        for (const item of items) {
+          if (item.type.includes("image")) {
+            const f = item.getAsFile();
+            if (f) {
+              if (currentMode === "chat") {
+                chatStagedFile = f;
+                chatStagedUrl = URL.createObjectURL(f);
+                document.getElementById("staged-thumb").src = chatStagedUrl;
+                document.getElementById("staged-name").textContent = f.name || "pasted_image.png";
+                document.getElementById("staged-pill").classList.remove("hidden");
+                document.getElementById("staged-pill").classList.add("flex");
+              } else {
+                loadClassicFile(f);
+              }
+              break;
+            }
+          }
+        }
+      });
+    }
+
+    function downloadAnnotatedCanvas(key) {
+      const data = window.__lastResults?.[key];
+      if (!data) return;
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        const ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0);
+        (data.result.detections || []).forEach(d => {
+          const color = d.condition === "fresh" ? "#10B981" : (d.condition === "potentially_rotten" ? "#EF4444" : "#F59E0B");
+          const w = d.bbox.x2 - d.bbox.x1, h = d.bbox.y2 - d.bbox.y1;
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = color;
+          ctx.strokeRect(d.bbox.x1, d.bbox.y1, w, h);
+          ctx.fillStyle = color;
+          ctx.fillRect(d.bbox.x1, Math.max(0, d.bbox.y1 - 24), 140, 24);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 14px sans-serif";
+          ctx.fillText(`#${d.id} ${d.fruit_type} (${d.condition})`, d.bbox.x1 + 6, Math.max(17, d.bbox.y1 - 7));
+        });
+        const a = document.createElement("a");
+        a.href = c.toDataURL("image/png");
+        a.download = `fruitsort_annotated_${Date.now()}.png`;
+        a.click();
+      };
+      img.src = data.previewUrl;
+    }
+
+    function downloadReportCSV(key) {
+      const data = window.__lastResults?.[key];
+      if (!data?.result?.detections) return;
+      const rows = [["ID", "Produce", "Condition", "Confidence", "Probable Cause", "Remedy", "Storage Temp"]];
+      data.result.detections.forEach(d => {
+        rows.push([
+          d.id,
+          d.fruit_type,
+          d.condition,
+          Math.round(d.condition_confidence * 100) + "%",
+          `"${(d.probable_cause || "").replace(/"/g, '""')}"`,
+          `"${(d.cure_remedy || "").replace(/"/g, '""')}"`,
+          `"${(d.storage_temp || "").replace(/"/g, '""')}"`
+        ]);
+      });
+      const blob = new Blob([rows.map(r => r.join(",")).join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `fruitsort_report_${Date.now()}.csv`;
+      a.click();
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+  </script>
+</body>
+</html>
